@@ -223,6 +223,11 @@
                 <version>${slf4j.version}</version>
             </dependency>
 
+            <dependency>
+                <groupId>com.huaweicloud.agentarts</groupId>
+                <artifactId>agentarts-sdk-a2a</artifactId>
+                <version>${project.version}</version>
+        </dependency>
         </dependencies>
     </dependencyManagement>
 </project>
