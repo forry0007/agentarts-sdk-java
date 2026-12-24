@@ -138,6 +138,11 @@
             </dependency>
             <dependency>
                 <groupId>com.huaweicloud.agentarts</groupId>
+                <artifactId>agentarts-sdk-a2a</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.huaweicloud.agentarts</groupId>
                 <artifactId>agentarts-sdk-identity</artifactId>
                 <version>${revision}</version>
             </dependency>

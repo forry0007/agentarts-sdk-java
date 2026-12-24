@@ -47,6 +47,10 @@
             <groupId>com.huaweicloud.agentarts</groupId>
             <artifactId>agentarts-sdk-gateway</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.huaweicloud.agentarts</groupId>
+            <artifactId>agentarts-sdk-a2a</artifactId>
+        </dependency>
 
         <!-- Integration modules (optional) -->
         <dependency>

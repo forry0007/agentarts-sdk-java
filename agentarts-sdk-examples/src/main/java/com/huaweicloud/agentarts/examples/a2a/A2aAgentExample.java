@@ -1,4 +1,4 @@
-package com.huaweicloud.agentarts.examples;
+package com.huaweicloud.agentarts.examples.a2a;
 
 import com.huaweicloud.agentarts.sdk.a2a.A2aRuntimeApp;
 import com.huaweicloud.agentarts.sdk.a2a.AgentCardBuilder;

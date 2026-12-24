@@ -2,7 +2,10 @@ package com.huaweicloud.agentarts.sdk.a2a;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * A2A Agent Card data model for the {@code /.well-known/agent-card.json} endpoint.
@@ -18,12 +21,31 @@ public class AgentCard {
     private String url;
     private String version;
     private String protocolVersion;
+    private String iconUrl;
     private Capabilities capabilities;
     private List<String> defaultInputModes;
     private List<String> defaultOutputModes;
     private List<Skill> skills;
     private Provider provider;
     private String documentationUrl;
+    private List<Map<String, List<String>>> securityRequirements = new ArrayList<>();
+    private Map<String, Object> securitySchemes = new LinkedHashMap<>();
+
+    public List<Map<String, List<String>>> getSecurityRequirements() {
+        return securityRequirements;
+    }
+
+    public Map<String, Object> getSecuritySchemes() {
+        return securitySchemes;
+    }
+
+    public String getIconUrl() {
+        return iconUrl;
+    }
+
+    public void setIconUrl(String iconUrl) {
+        this.iconUrl = iconUrl;
+    }
 
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }

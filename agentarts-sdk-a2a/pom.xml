@@ -58,9 +58,5 @@
             <artifactId>vertx-junit5</artifactId>
             <scope>test</scope>
         </dependency>
-        <dependency>
-            <groupId>com.huaweicloud.agentarts</groupId>
-            <artifactId>agentarts-sdk-core</artifactId>
-        </dependency>
     </dependencies>
 </project>
