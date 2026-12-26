@@ -1,21 +1,22 @@
 package com.huaweicloud.agentarts.sdk.a2a.model;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
 
 import java.util.Arrays;
 import java.util.Objects;
 
 /**
- * Port of {@code @a2a-js/sdk} TaskState (A2A 1.0 protobuf enum).
+ * TaskState.
  */
 public enum TaskState {
-    TASK_STATE_SUBMITTED("SUBMITTED", 1),
-    TASK_STATE_ACCEPTED("ACCEPTED", 2),
-    TASK_STATE_WORKING("WORKING", 3),
-    TASK_STATE_COMPLETED("COMPLETED", 4),
-    TASK_STATE_CANCELED("CANCELED", 5),
-    TASK_STATE_FAILED("FAILED", 6),
-    TASK_STATE_INPUT_REQUIRED("INPUT-REQUIRED", 6),
+    TASK_STATE_SUBMITTED("submitted", 1),
+    TASK_STATE_ACCEPTED("accepted", 2),
+    TASK_STATE_WORKING("working", 3),
+    TASK_STATE_COMPLETED("completed", 4),
+    TASK_STATE_CANCELED("canceled", 5),
+    TASK_STATE_FAILED("failed", 6),
+    TASK_STATE_INPUT_REQUIRED("input-required", 6),
     ;
 
     private final int number;
@@ -26,11 +27,11 @@ public enum TaskState {
         this.value = value;
     }
 
-
     public int getNumber() {
         return number;
     }
 
+    @JsonValue
     public String getValue() {
         return value;
     }
@@ -54,7 +55,9 @@ public enum TaskState {
     }
 
     public static TaskState fromValue(String value) {
-        return Arrays.stream(values()).filter(state -> Objects.equals(state.value, value)).findFirst().orElse(null);
+        return Arrays.stream(values())
+                .filter(state -> state.value.equalsIgnoreCase(Objects.requireNonNullElse(value, "")))
+                .findFirst().orElse(null);
     }
 
     public boolean isTerminal() {

@@ -1,5 +1,6 @@
 package com.huaweicloud.agentarts.sdk.a2a.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
@@ -8,7 +9,7 @@ import java.time.Instant;
 /**
  * A2A TaskStatus describing the current state of an {@link A2ATask}.
  *
- * <p>Port of {@code @a2a-js/sdk} TaskStatus. Holds the {@link TaskState}, an ISO-8601
+ * <p>Holds the {@link TaskState}, an ISO-8601
  * timestamp of the state transition, and an optional human-readable message. Constructors
  * taking a state automatically initialize the timestamp to the current instant. Only
  * non-null fields are serialized to JSON.</p>
@@ -30,6 +31,7 @@ public class TaskStatus {
     /**
      * Optional human-readable message providing context for the status.
      */
+    @JsonIgnore
     @JsonProperty("message")
     private String message;
 

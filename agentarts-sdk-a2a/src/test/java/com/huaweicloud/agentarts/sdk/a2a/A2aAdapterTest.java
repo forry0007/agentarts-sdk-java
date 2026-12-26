@@ -137,11 +137,12 @@ class A2aAdapterTest {
                 }).buildAdapter();
         mount(adapter);
 
-        String params = "{\"message\":{\"role\":\"user\",\"parts\":[{\"type\":\"text\",\"text\":\"hello\"}]}}";
+        String params = "{\"message\":{\"role\":\"user\",\"parts\":[{\"kind\":\"text\",\"text\":\"hello\"}]}}";
         HttpResult res = send(HttpMethod.POST, "/a2a", rpc("message/send", 1, params));
 
         assertEquals(200, res.statusCode());
-        assertTrue(res.body().contains("\"state\":\"COMPLETED\""));
+        assertTrue(res.body().contains("\"kind\":\"task\""));
+        assertTrue(res.body().contains("\"state\":\"completed\""));
         assertTrue(res.body().contains("echo:hello"));
         assertTrue(res.body().contains("\"contextId\""));
     }
@@ -154,12 +155,12 @@ class A2aAdapterTest {
                     throw new IllegalStateException("handler exploded");
                 }).buildAdapter());
 
-        String params = "{\"message\":{\"role\":\"user\",\"parts\":[{\"type\":\"text\",\"text\":\"hi\"}]}}";
+        String params = "{\"message\":{\"role\":\"user\",\"parts\":[{\"kind\":\"text\",\"text\":\"hi\"}]}}";
         HttpResult res = send(HttpMethod.POST, "/a2a", rpc("message/send", 2, params));
 
         assertEquals(200, res.statusCode());
-        assertTrue(res.body().contains("\"state\":\"FAILED\""));
-        assertTrue(res.body().contains("handler exploded"));
+        assertTrue(res.body().contains("\"kind\":\"task\""));
+        assertTrue(res.body().contains("\"state\":\"failed\""));
     }
 
     @Test
@@ -172,15 +173,17 @@ class A2aAdapterTest {
                     publish.accept(artifact);
                 }).buildAdapter());
 
-        String params = "{\"message\":{\"role\":\"user\",\"parts\":[{\"type\":\"text\",\"text\":\"hi\"}]}}";
+        String params = "{\"message\":{\"role\":\"user\",\"parts\":[{\"kind\":\"text\",\"text\":\"hi\"}]}}";
         HttpResult res = send(HttpMethod.POST, "/a2a", rpc("message/stream", 3, params));
 
         assertEquals(200, res.statusCode());
         assertTrue(res.contentType().startsWith("text/event-stream"));
-        assertTrue(res.body().contains("\"state\":\"SUBMITTED\""));
-        assertTrue(res.body().contains("\"state\":\"WORKING\""));
+        assertTrue(res.body().contains("\"state\":\"TASK_STATE_SUBMITTED\""));
+        assertTrue(res.body().contains("\"kind\":\"status-update\""));
+        assertTrue(res.body().contains("\"state\":\"TASK_STATE_WORKING\""));
+        assertTrue(res.body().contains("\"kind\":\"artifact-update\""));
         assertTrue(res.body().contains("chunk"));
-        assertTrue(res.body().contains("\"state\":\"COMPLETED\""));
+        assertTrue(res.body().contains("\"state\":\"TASK_STATE_COMPLETED\""));
     }
 
     @Test
@@ -189,12 +192,12 @@ class A2aAdapterTest {
         mount(A2aAdapter.builder().agentCard(card())
                 .execute((msg, ctx, publish) -> { }).buildAdapter());
 
-        String sendParams = "{\"message\":{\"role\":\"user\",\"parts\":[{\"type\":\"text\",\"text\":\"hi\"}]}}";
+        String sendParams = "{\"message\":{\"role\":\"user\",\"parts\":[{\"kind\":\"text\",\"text\":\"hi\"}]}}";
         String sendBody = send(HttpMethod.POST, "/a2a", rpc("message/send", 4, sendParams)).body();
         String taskId = extractId(sendBody);
         assertNotNull(taskId);
 
-        HttpResult res = send(HttpMethod.POST, "/a2a", rpc("tasks/get", 5, "{\"taskId\":\"" + taskId + "\"}"));
+        HttpResult res = send(HttpMethod.POST, "/a2a", rpc("tasks/get", 5, "{\"id\":\"" + taskId + "\"}"));
         assertEquals(200, res.statusCode());
         assertTrue(res.body().contains("\"id\":\"" + taskId + "\""));
         assertTrue(res.body().contains("\"state\":\"TASK_STATE_COMPLETED\""));
@@ -206,11 +209,11 @@ class A2aAdapterTest {
         mount(A2aAdapter.builder().agentCard(card())
                 .execute((msg, ctx, publish) -> { }).buildAdapter());
 
-        String sendParams = "{\"message\":{\"role\":\"user\",\"parts\":[{\"type\":\"text\",\"text\":\"hi\"}]}}";
+        String sendParams = "{\"message\":{\"role\":\"user\",\"parts\":[{\"kind\":\"text\",\"text\":\"hi\"}]}}";
         String taskId = extractId(send(HttpMethod.POST, "/a2a", rpc("message/send", 6, sendParams)).body());
 
         HttpResult cancelCompleted = send(HttpMethod.POST, "/a2a",
-                rpc("tasks/cancel", 7, "{\"taskId\":\"" + taskId + "\"}"));
+                rpc("tasks/cancel", 7, "{\"id\":\"" + taskId + "\"}"));
         assertEquals(200, cancelCompleted.statusCode());
         assertTrue(cancelCompleted.body().contains("already in terminal state"));
     }
@@ -226,7 +229,7 @@ class A2aAdapterTest {
         assertTrue(send(HttpMethod.POST, "/a2a", rpc("unknown/method", 9, null)).body().contains("-32601"));
         assertTrue(send(HttpMethod.POST, "/a2a", rpc("message/send", 10, null)).body().contains("-32602"));
         assertTrue(send(HttpMethod.POST, "/a2a", rpc("tasks/get", 11, "{}")).body().contains("taskId is required"));
-        assertTrue(send(HttpMethod.POST, "/a2a", rpc("tasks/get", 12, "{\"taskId\":\"missing\"}"))
+        assertTrue(send(HttpMethod.POST, "/a2a", rpc("tasks/get", 12, "{\"id\":\"missing\"}"))
                 .body().contains("Task not found"));
     }
 
@@ -262,9 +265,9 @@ class A2aAdapterTest {
                 .authenticate(headers -> "user-1")
                 .execute((msg, ctx, publish) -> executed.set(true)).buildAdapter());
 
-        String params = "{\"message\":{\"role\":\"user\",\"parts\":[{\"type\":\"text\",\"text\":\"hi\"}]}}";
+        String params = "{\"message\":{\"role\":\"user\",\"parts\":[{\"kind\":\"text\",\"text\":\"hi\"}]}}";
         HttpResult res = send(HttpMethod.POST, "/a2a", rpc("message/send", 15, params));
-        assertTrue(res.body().contains("\"state\":\"COMPLETED\""));
+        assertTrue(res.body().contains("\"state\":\"completed\""));
         assertTrue(executed.get());
     }
 

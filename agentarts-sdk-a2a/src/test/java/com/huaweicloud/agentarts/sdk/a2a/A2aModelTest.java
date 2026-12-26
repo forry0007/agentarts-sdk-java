@@ -97,9 +97,9 @@ class A2aModelTest {
         assertNull(TaskState.fromCode(99));
         assertNull(TaskState.fromValue("UNKNOWN"));
 
-        assertEquals("SUBMITTED", TaskState.TASK_STATE_SUBMITTED.getValue());
+        assertEquals("submitted", TaskState.TASK_STATE_SUBMITTED.getValue());
         assertEquals(1, TaskState.TASK_STATE_SUBMITTED.getNumber());
-        assertEquals(TaskState.TASK_STATE_INPUT_REQUIRED, TaskState.fromValue("INPUT-REQUIRED"));
+        assertEquals(TaskState.TASK_STATE_INPUT_REQUIRED, TaskState.fromValue("input-required"));
     }
 
     @Test
@@ -120,7 +120,7 @@ class A2aModelTest {
         assertEquals("user", user.getRole());
         assertEquals(2, user.getParts().size());
         assertEquals("hello", user.getParts().get(0).getText());
-        assertEquals("text", user.getParts().get(0).getType());
+        assertEquals("text", user.getParts().get(0).getKind());
 
         Message agent = Message.agentText("reply");
         assertEquals("agent", agent.getRole());
@@ -135,19 +135,18 @@ class A2aModelTest {
     @DisplayName("Part factory methods and getters/setters")
     void partFactories() {
         Part text = Part.text("hello");
-        assertEquals("text", text.getType());
+        assertEquals("text", text.getKind());
         assertEquals("hello", text.getText());
         assertNull(text.getData());
 
-        Part data = Part.data("{\"k\":1}", "application/json");
-        assertEquals("data", data.getType());
+        Part data = Part.data("{\"k\":1}");
+        assertEquals("data", data.getKind());
         assertEquals("{\"k\":1}", data.getData());
-        assertEquals("application/json", data.getMimeType());
 
         Part empty = new Part();
-        empty.setType("data");
+        empty.setKind("data");
         empty.setData(null);
-        assertEquals("data", empty.getType());
+        assertEquals("data", empty.getKind());
         assertNull(empty.getData());
     }
 

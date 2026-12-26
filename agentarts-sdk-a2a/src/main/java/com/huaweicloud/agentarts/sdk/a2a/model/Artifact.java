@@ -10,7 +10,7 @@ import java.util.List;
 /**
  * A2A Artifact representing a unit of output produced by an agent during task execution.
  *
- * <p>Port of {@code @a2a-js/sdk} Artifact. An artifact is attached to an {@link A2ATask}
+ * <p>An artifact is attached to an {@link A2ATask}
  * and delivered as part of {@code message/send} responses or {@code message/stream} SSE
  * events. Only non-null fields are serialized, and unknown JSON properties are ignored.</p>
  */
@@ -18,6 +18,11 @@ import java.util.List;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class Artifact {
 
+    /**
+     * Unique artifact identifier
+     */
+    @JsonProperty("artifactId")
+    private String artifactId;
     /**
      * Human-readable name of the artifact.
      */
@@ -37,6 +42,14 @@ public class Artifact {
     private List<Part> parts = new ArrayList<>();
 
     public Artifact() {
+    }
+
+    public String getArtifactId() {
+        return artifactId;
+    }
+
+    public void setArtifactId(String artifactId) {
+        this.artifactId = artifactId;
     }
 
     public String getName() {

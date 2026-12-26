@@ -10,7 +10,7 @@ import java.util.List;
 /**
  * A2A Message representing a single turn of communication between a user and an agent.
  *
- * <p>Port of {@code @a2a-js/sdk} Message. A message carries a {@code role}
+ * <p>A message carries a {@code role}
  * ({@code "user"} or {@code "agent"}) and an ordered list of {@link Part} elements
  * forming its content. Only non-null fields are serialized, and unknown JSON
  * properties are ignored.</p>

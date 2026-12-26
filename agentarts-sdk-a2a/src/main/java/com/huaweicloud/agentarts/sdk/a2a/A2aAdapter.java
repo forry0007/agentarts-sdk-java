@@ -15,10 +15,7 @@ import io.vertx.ext.web.handler.CorsHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.Consumer;
 
 /**
@@ -37,7 +34,6 @@ public class A2aAdapter {
      * Logger for adapter diagnostics.
      */
     private static final Logger LOG = LoggerFactory.getLogger(A2aAdapter.class);
-
     /**
      * Default JSON-RPC endpoint path.
      */
@@ -46,7 +42,6 @@ public class A2aAdapter {
      * Default Agent Card discovery endpoint path.
      */
     private static final String DEFAULT_CARD_PATH = "/.well-known/agent-card.json";
-
     /**
      * Agent Card served at the discovery endpoint.
      */
@@ -211,7 +206,7 @@ public class A2aAdapter {
         taskStore.save(task);
 
         if (isStream) {
-            handleSseResponse(rc, task, message);
+            handleSseResponse(rc, id, task, message);
         } else {
             handleSyncResponse(rc, id, task, message);
         }
@@ -242,11 +237,11 @@ public class A2aAdapter {
                     "jsonrpc", "2.0",
                     "id", id != null ? id : "",
                     "result", Map.of(
+                            "kind", "task",
                             "id", task.getId(),
                             "contextId", task.getContextId(),
                             "status", Map.of(
-                                    "state", TaskState.TASK_STATE_FAILED.getValue(),
-                                    "message", e.getMessage() != null ? e.getMessage() : ""
+                                    "state", TaskState.TASK_STATE_FAILED.getValue()
                             )
                     )
             );
@@ -258,6 +253,7 @@ public class A2aAdapter {
 
         task.setStatus(new TaskStatus(finalState));
         if (!collectedArtifacts.isEmpty()) {
+            collectedArtifacts.forEach(A2aAdapter::ensureArtifactId);
             task.setArtifacts(collectedArtifacts);
         }
         taskStore.save(task);
@@ -267,6 +263,7 @@ public class A2aAdapter {
         statusMap.put("timestamp", task.getStatus().getTimestamp());
 
         Map<String, Object> resultMap = new java.util.LinkedHashMap<>();
+        resultMap.put("kind", "task");
         resultMap.put("id", task.getId());
         resultMap.put("contextId", task.getContextId());
         resultMap.put("status", statusMap);
@@ -290,37 +287,28 @@ public class A2aAdapter {
      * Execute the agent on a worker thread and stream SSE events for SUBMITTED, WORKING,
      * each published artifact, and the final COMPLETED or FAILED status.
      */
-    private void handleSseResponse(RoutingContext rc, A2ATask task, Message message) {
+    private void handleSseResponse(RoutingContext rc, Object id, A2ATask task, Message message) {
         rc.response()
                 .putHeader("Content-Type", "text/event-stream")
                 .putHeader("Cache-Control", "no-cache")
                 .setChunked(true);
 
         // Send task created event
-        sendSseEvent(rc, Map.of(
-                "id", task.getId(),
-                "contextId", task.getContextId(),
-                "status", Map.of("state", TaskState.TASK_STATE_SUBMITTED.getValue())
-        ));
+        sendSseEvent(rc, sseRpcResponse(id, task));
 
         // Update to working
         task.setStatus(new TaskStatus(TaskState.TASK_STATE_WORKING));
         taskStore.save(task);
-        sendSseEvent(rc, Map.of(
-                "id", task.getId(),
-                "status", Map.of("state", TaskState.TASK_STATE_WORKING.getValue())
-        ));
+        sendSseEvent(rc, sseRpcResponse(id, statusUpdateEvent(task, false)));
 
         // Execute on worker thread
         rc.vertx().executeBlocking(() -> {
             List<Artifact> collectedArtifacts = new ArrayList<>();
             Consumer<Artifact> publish = artifact -> {
+                ensureArtifactId(artifact);
                 collectedArtifacts.add(artifact);
                 // Send artifact event in real-time
-                sendSseEvent(rc, Map.of(
-                        "id", task.getId(),
-                        "artifact", artifact
-                ));
+                sendSseEvent(rc, sseRpcResponse(id, artifactUpdateEvent(task, artifact)));
             };
 
             try {
@@ -331,23 +319,11 @@ public class A2aAdapter {
                 }
                 taskStore.save(task);
                 // Send completion event
-                sendSseEvent(rc, Map.of(
-                        "id", task.getId(),
-                        "status", Map.of(
-                                "state", TaskState.TASK_STATE_COMPLETED.getValue(),
-                                "timestamp", task.getStatus().getTimestamp()
-                        )
-                ));
+                sendSseEvent(rc, sseRpcResponse(id, statusUpdateEvent(task, true)));
             } catch (Exception e) {
                 task.setStatus(new TaskStatus(TaskState.TASK_STATE_FAILED, e.getMessage()));
                 taskStore.save(task);
-                sendSseEvent(rc, Map.of(
-                        "id", task.getId(),
-                        "status", Map.of(
-                                "state", TaskState.TASK_STATE_FAILED.getValue(),
-                                "message", e.getMessage() != null ? e.getMessage() : ""
-                        )
-                ));
+                sendSseEvent(rc, sseRpcResponse(id, statusUpdateEvent(task, true)));
             }
             return null;
         }, false).onComplete(ar -> {
@@ -368,9 +344,9 @@ public class A2aAdapter {
             sendJsonRpcError(rc, id, -32602, "Invalid params: params is required");
             return;
         }
-        String taskId = (String) params.get("taskId");
+        String taskId = (String) params.get("id");
         if (taskId == null || taskId.isBlank()) {
-            sendJsonRpcError(rc, id, -32602, "Invalid params: taskId is required");
+            sendJsonRpcError(rc, id, -32602, "Invalid params: task id is required");
             return;
         }
         A2ATask task = taskStore.get(taskId);
@@ -398,9 +374,9 @@ public class A2aAdapter {
             sendJsonRpcError(rc, id, -32602, "Invalid params: params is required");
             return;
         }
-        String taskId = (String) params.get("taskId");
+        String taskId = (String) params.get("id");
         if (taskId == null || taskId.isBlank()) {
-            sendJsonRpcError(rc, id, -32602, "Invalid params: taskId is required");
+            sendJsonRpcError(rc, id, -32602, "Invalid params: task id is required");
             return;
         }
         A2ATask task = taskStore.get(taskId);
@@ -442,15 +418,60 @@ public class A2aAdapter {
             List<Part> parts = new ArrayList<>();
             for (Map<String, Object> partMap : partsList) {
                 Part part = new Part();
-                part.setType((String) partMap.get("type"));
+                part.setKind((String) partMap.get("kind"));
                 part.setText((String) partMap.get("text"));
                 part.setData(partMap.get("data"));
-                part.setMimeType((String) partMap.get("mimeType"));
                 parts.add(part);
             }
             message.setParts(parts);
         }
         return message;
+    }
+
+    /**
+     * Wrap an SSE payload in a JSON-RPC response.
+     */
+    private static Map<String, Object> sseRpcResponse(Object id, Object result) {
+        Map<String, Object> response = new HashMap<>();
+        response.put("jsonrpc", "2.0");
+        response.put("id", id != null ? id : "");
+        response.put("result", result);
+        return response;
+    }
+
+    /**
+     * Build an A2A 0.3.0 {@code TaskStatusUpdateEvent} body
+     */
+    private static Map<String, Object> statusUpdateEvent(A2ATask task, boolean finalEvent) {
+        Map<String, Object> event = new HashMap<>();
+        event.put("taskId", task.getId());
+        event.put("contextId", task.getContextId());
+        event.put("kind", "status-update");
+        event.put("status", task.getStatus());
+        event.put("final", finalEvent);
+        return event;
+    }
+
+    /**
+     * Build an A2A 0.3.0 {@code TaskArtifactUpdateEvent} body
+     */
+    private static Map<String, Object> artifactUpdateEvent(A2ATask task, Artifact artifact) {
+        Map<String, Object> event = new HashMap<>();
+        event.put("taskId", task.getId());
+        event.put("contextId", task.getContextId());
+        event.put("kind", "artifact-update");
+        event.put("artifact", artifact);
+        event.put("lastChunk", true);
+        return event;
+    }
+
+    /**
+     * Ensure the artifact carries a non-empty.
+     */
+    private static void ensureArtifactId(Artifact artifact) {
+        if (artifact.getArtifactId() == null || artifact.getArtifactId().isBlank()) {
+            artifact.setArtifactId(UUID.randomUUID().toString().replace("-", ""));
+        }
     }
 
     /**
