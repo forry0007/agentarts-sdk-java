@@ -23,12 +23,6 @@
             <artifactId>agentarts-sdk-core</artifactId>
         </dependency>
 
-        <!-- runtime: RequestContext（与 HTTP 运行时共享上下文抽象） -->
-        <dependency>
-            <groupId>com.huaweicloud.agentarts</groupId>
-            <artifactId>agentarts-sdk-runtime</artifactId>
-        </dependency>
-
         <!-- Vert.x web: Router / RoutingContext -->
         <dependency>
             <groupId>io.vertx</groupId>

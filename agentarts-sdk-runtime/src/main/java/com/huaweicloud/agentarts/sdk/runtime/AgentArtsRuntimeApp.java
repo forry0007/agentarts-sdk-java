@@ -2,32 +2,29 @@ package com.huaweicloud.agentarts.sdk.runtime;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.huaweicloud.agentarts.sdk.a2a.A2aAdapter;
 import com.huaweicloud.agentarts.sdk.core.Constants;
 import com.huaweicloud.agentarts.sdk.core.PingStatus;
 import com.huaweicloud.agentarts.sdk.runtime.context.AgentArtsRuntimeContext;
 import com.huaweicloud.agentarts.sdk.runtime.context.RequestContext;
 import io.vertx.core.Context;
 import io.vertx.core.Vertx;
-import io.vertx.core.http.HttpServer;
-import io.vertx.core.http.HttpServerOptions;
-import io.vertx.core.http.HttpServerResponse;
-import io.vertx.core.http.ServerWebSocket;
-import io.vertx.core.http.ServerWebSocketHandshake;
+import io.vertx.core.http.*;
 import io.vertx.ext.web.Router;
 import io.vertx.ext.web.RoutingContext;
 import io.vertx.ext.web.handler.BodyHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import reactor.core.publisher.Flux;
-import reactor.core.publisher.Mono;
 import reactor.core.Disposable;
 import reactor.core.publisher.BaseSubscriber;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
-import java.util.Map;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.Semaphore;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
@@ -94,6 +91,7 @@ public class AgentArtsRuntimeApp {
     private final List<AutoCloseable> managedResources = new ArrayList<>();
     private volatile HttpServer httpServer;
     private volatile boolean closed;
+    private A2aAdapter a2aAdapter;
 
     /**
      * Create an AgentArtsRuntimeApp.
@@ -127,8 +125,8 @@ public class AgentArtsRuntimeApp {
      * Resources are closed in reverse registration order after the HTTP listener has stopped.
      *
      * @param resource resource owned by this application
+     * @param <T>      resource type
      * @return the same resource for fluent construction
-     * @param <T> resource type
      */
     public <T extends AutoCloseable> T registerManagedResource(T resource) {
         java.util.Objects.requireNonNull(resource, "resource");
@@ -141,7 +139,16 @@ public class AgentArtsRuntimeApp {
         return resource;
     }
 
-    /** Configure the maximum aggregated HTTP invocation body before the server is started. */
+    /**
+     * Configure the maximum aggregated HTTP invocation body before the server is started.
+     */
+    public void setA2aAdapter(A2aAdapter a2aAdapter)  {
+        this.a2aAdapter = a2aAdapter;
+    }
+
+    /**
+     * Configure the maximum aggregated HTTP invocation body before the server is started.
+     */
     public void setMaxRequestBodyBytes(long maximumBytes) {
         if (maximumBytes < 1) {
             throw new IllegalArgumentException("maximumBytes must be greater than zero");
@@ -275,7 +282,9 @@ public class AgentArtsRuntimeApp {
 
         Router router = Router.router(vertx);
         router.route().handler(BodyHandler.create().setBodyLimit(maxRequestBodyBytes));
-
+        if (a2aAdapter != null){
+            a2aAdapter.mount(router);
+        }
         // Routes
         router.post("/invocations").handler(this::handleInvocation);
         router.get("/ping").handler(this::handlePing);
@@ -291,7 +300,7 @@ public class AgentArtsRuntimeApp {
         }
         try {
             server.listen(port, host).onSuccess(listening ->
-                    LOG.info("AgentArts Runtime started on {}:{}", host, listening.actualPort()))
+                            LOG.info("AgentArts Runtime started on {}:{}", host, listening.actualPort()))
                     .toCompletionStage().toCompletableFuture().join();
         } catch (RuntimeException e) {
             synchronized (lifecycleLock) {
@@ -647,11 +656,11 @@ public class AgentArtsRuntimeApp {
                 .defaultIfEmpty(EMPTY_MONO_RESPONSE)
                 .subscribe(item -> responseContext.runOnContext(ignored -> sendJsonResponse(
                                 rc, 200, item == EMPTY_MONO_RESPONSE ? null : item, sessionId)),
-                error -> {
-                    LOG.error("Async invocation error: {}", error.getMessage(), error);
-                    responseContext.runOnContext(ignored -> sendJsonError(
-                            rc, 500, error.getClass().getSimpleName(), error.getMessage()));
-                });
+                        error -> {
+                            LOG.error("Async invocation error: {}", error.getMessage(), error);
+                            responseContext.runOnContext(ignored -> sendJsonError(
+                                    rc, 500, error.getClass().getSimpleName(), error.getMessage()));
+                        });
         rc.request().connection().closeHandler(ignored -> subscription.dispose());
     }
 

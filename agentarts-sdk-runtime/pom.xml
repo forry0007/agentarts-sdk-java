@@ -21,6 +21,12 @@
             <artifactId>agentarts-sdk-core</artifactId>
         </dependency>
 
+        <!-- A2A protocol adapter -->
+        <dependency>
+            <groupId>com.huaweicloud.agentarts</groupId>
+            <artifactId>agentarts-sdk-a2a</artifactId>
+        </dependency>
+
         <!-- Vert.x HTTP + WebSocket -->
         <dependency>
             <groupId>io.vertx</groupId>

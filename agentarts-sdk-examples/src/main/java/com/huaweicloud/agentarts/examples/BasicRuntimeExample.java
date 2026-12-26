@@ -1,5 +1,10 @@
 package com.huaweicloud.agentarts.examples;
 
+import com.huaweicloud.agentarts.sdk.a2a.A2aAdapter;
+import com.huaweicloud.agentarts.sdk.a2a.model.AgentCard;
+import com.huaweicloud.agentarts.sdk.a2a.model.AgentCardBuilder;
+import com.huaweicloud.agentarts.sdk.a2a.model.Artifact;
+import com.huaweicloud.agentarts.sdk.a2a.model.Part;
 import com.huaweicloud.agentarts.sdk.core.PingStatus;
 import com.huaweicloud.agentarts.sdk.runtime.AgentArtsRuntimeApp;
 import com.huaweicloud.agentarts.sdk.runtime.context.RequestContext;
@@ -7,6 +12,7 @@ import reactor.core.publisher.Flux;
 
 import java.time.Duration;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Basic Runtime example: a standalone AgentArts agent using Vert.x HTTP server.
@@ -46,8 +52,13 @@ import java.util.Map;
  */
 public class BasicRuntimeExample {
 
+    public static final String AGENT_NAME = "my-a2a-agent";
+    public static final String AGENT_URL = "http://localhost:9000/";
+
     public static void main(String[] args) {
         AgentArtsRuntimeApp app = new AgentArtsRuntimeApp();
+        A2aAdapter adapter = createAdapter();
+        app.setA2aAdapter(adapter);
 
         // Register entrypoint: handles both sync and streaming modes
         app.setEntrypoint((Map<String, Object> payload, RequestContext ctx) -> {
@@ -83,4 +94,46 @@ public class BasicRuntimeExample {
         System.out.println("  Invocation:    POST http://localhost:" + port + "/invocations");
         app.runUntilShutdown(port);
     }
+
+    private static A2aAdapter createAdapter() {
+        return A2aAdapter.builder()
+                .agentCard(createAgentCard())
+                .authenticate(headers -> {
+                    String apiKey = headers.get("X-API-Key");
+                    if (apiKey == null || !apiKey.equals("secret")) {
+                        return "anonymous";
+                    }
+                    return "user-" + apiKey.hashCode();
+                })
+                .execute((message, ctx, publish) -> {
+                    String input = message.getParts().stream()
+                            .map(Part::getText)
+                            .filter(Objects::nonNull)
+                            .reduce("", (a, b) -> a + b);
+                    String reply = "Echo! " + input;
+                    Artifact artifact = new Artifact();
+                    artifact.getParts().add(Part.text(reply));
+                    publish.accept(artifact);
+                })
+                .path("/a2a")
+                .maxTasks(1000)
+                .buildAdapter();
+    }
+
+
+    private static AgentCard createAgentCard() {
+        return AgentCardBuilder.create()
+                .name(AGENT_NAME)
+                .description("Java A2A agent on Huawei Cloud AgentArts")
+                .url(AGENT_URL)
+                .version("1.0.0")
+                .protocolVersion("0.3.0")
+                .capabilities(true, false)
+                .defaultInputModes("text", "text/plain", "application/json")
+                .defaultOutputModes("text", "text/plain", "application/json")
+                .addSkill("chat", "Chat", "General conversation")
+                .provider("Huawei Cloud", "https://www.huaweicloud.com")
+                .build();
+    }
+
 }
